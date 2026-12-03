@@ -107,17 +107,19 @@ class LibraryStore(context: Context,databaseName:String="sonder-library.db") : S
     suspend fun dismissCompletion(id:String) = change { db -> db.delete("reading_prompts","id=?",arrayOf(id)) }
     suspend fun setSpeed(id:Long,speed:Float) = change { db -> db.execSQL("UPDATE books SET speed=? WHERE id=?",arrayOf<Any>(speed.coerceIn(.5f,3f),id)) }
     suspend fun update(book: Book) = change { db -> db.update("books",book.values().apply { remove("position");remove("lastPlayed");remove("speed");remove("started");remove("progressRevision");remove("finished") },"id=?",arrayOf("${book.id}")) }
-    suspend fun progress(id: Long, position: Long, listened: Long, finished: Boolean = false) = change { db -> recordProgress(db,id,position,listened,finished) }
-    suspend fun trackProgress(id:Long,uri:String,relative:Long,listened:Long,finished:Boolean=false,revision:Long?=null) = change { db ->
+    /** With [hold], listening time is recorded but the book keeps its saved place, as while re-listening to a bookmark. Finishing the book always moves it. */
+    suspend fun progress(id: Long, position: Long, listened: Long, finished: Boolean = false, hold: Boolean = false) = change { db -> recordProgress(db,id,position,listened,finished,hold) }
+    suspend fun trackProgress(id:Long,uri:String,relative:Long,listened:Long,finished:Boolean=false,revision:Long?=null,hold:Boolean=false) = change { db ->
         val offset=db.rawQuery("SELECT offset FROM tracks WHERE bookId=? AND uri=?",arrayOf("$id",uri)).use { c -> if(c.moveToFirst()) c.getLong(0) else null }
         val currentRevision=db.rawQuery("SELECT progressRevision FROM books WHERE id=?",arrayOf("$id")).use { c -> if(c.moveToFirst()) c.getLong(0) else null }
-        if(offset!=null && (revision==null || revision==currentRevision)) recordProgress(db,id,offset+relative,listened,finished)
+        if(offset!=null && (revision==null || revision==currentRevision)) recordProgress(db,id,offset+relative,listened,finished,hold)
     }
-    private fun recordProgress(db:SQLiteDatabase,id:Long,position:Long,listened:Long,finished:Boolean) {
+    private fun recordProgress(db:SQLiteDatabase,id:Long,position:Long,listened:Long,finished:Boolean,hold:Boolean=false) {
         db.beginTransaction()
         try {
             val needsPrompt=finished && db.rawQuery("SELECT finished FROM books WHERE id=?",arrayOf("$id")).use { c -> c.moveToFirst() && c.getInt(0)==0 }
-            db.execSQL("UPDATE books SET started=1, position=MIN(duration,MAX(0,?)), lastPlayed=?, finished=CASE WHEN ? THEN 1 ELSE finished END WHERE id=?",arrayOf<Any>(position,System.currentTimeMillis(),if(finished) 1 else 0,id))
+            val keep=hold && !finished
+            db.execSQL("UPDATE books SET started=1, position=CASE WHEN ? THEN position ELSE MIN(duration,MAX(0,?)) END, lastPlayed=?, finished=CASE WHEN ? THEN 1 ELSE finished END WHERE id=?",arrayOf<Any>(if(keep) 1 else 0,position,System.currentTimeMillis(),if(finished) 1 else 0,id))
             if(needsPrompt) enqueueCompletion(db,id)
             if (listened > 0) { val day=LocalDate.now().toString(); db.execSQL("INSERT OR IGNORE INTO daily(day,millis) VALUES(?,0)",arrayOf(day)); db.execSQL("UPDATE daily SET millis=millis+? WHERE day=?",arrayOf<Any>(listened.coerceAtMost(10000),day)) }
             db.setTransactionSuccessful()

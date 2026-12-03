@@ -38,4 +38,16 @@ class ReturnBannerTest {
         compose.onNodeWithText("Skipped ahead by mistake?").assertIsDisplayed()
         compose.onNodeWithText("You were 1:05 into The Storm").assertIsDisplayed()
     }
+
+    @Test fun bookmarkOffersTheSavedPlaceOrStaying() {
+        var returns=0;var stays=0
+        compose.setContent { SonderTheme("Light") { ReturnBanner("Chapter 37",1_421_000,behind=false,onReturn={ returns++ },onDismiss={ stays++ },Modifier.padding(16.dp),bookmark=true) } }
+        compose.onNodeWithText("Listening to a bookmark").assertIsDisplayed()
+        compose.onNodeWithText("Your place is saved at 23:41 into Chapter 37").assertIsDisplayed()
+        compose.screenshot("return-banner-bookmark")
+        compose.onNodeWithText("Return to my place").performClick()
+        assertEquals(1,returns)
+        compose.onNodeWithText("Stay here").performClick()
+        assertEquals(1,stays)
+    }
 }

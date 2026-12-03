@@ -75,7 +75,7 @@ import app.sonder.data.*
                 // Keeps the last point drawn while the banner animates away.
                 val lastPoint=remember { arrayOfNulls<ReturnPoint>(1) };if(point!=null) lastPoint[0]=point
                 AnimatedVisibility(point!=null,enter=fadeIn()+slideInVertically(),exit=fadeOut()+slideOutVertically()) {
-                    lastPoint[0]?.let { p -> ReturnBanner(chapters.lastOrNull { it.start<=p.position }?.title.orEmpty(),p.position-(chapters.lastOrNull { it.start<=p.position }?.start ?: 0),p.position<playback.position,{ vm.returnTo(book,p) },{ vm.dismissReturn(p) },Modifier.padding(top=8.dp)) }
+                    lastPoint[0]?.let { p -> ReturnBanner(chapters.lastOrNull { it.start<=p.position }?.title.orEmpty(),p.position-(chapters.lastOrNull { it.start<=p.position }?.start ?: 0),p.position<playback.position,{ vm.returnTo(book,p) },{ vm.dismissReturn(p) },Modifier.padding(top=8.dp),bookmark=p.bookmark) }
                 }
                 Spacer(Modifier.height(8.dp));Cover(book,Modifier.widthIn(max=280.dp).fillMaxWidth(.72f).aspectRatio(.74f).shadow(18.dp,RoundedCornerShape(14.dp),ambientColor=Color.Black.copy(alpha=.35f),spotColor=Color.Black.copy(alpha=.35f)).combinedClickable(onClick=onOptions,onLongClickLabel="Book options",onLongClick=onOptions),large=true)
                 Spacer(Modifier.height(28.dp));Text(book.title,style=MaterialTheme.typography.headlineMedium,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth());Spacer(Modifier.height(4.dp));Text(book.author,color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodyLarge,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())
@@ -100,7 +100,7 @@ import app.sonder.data.*
             }
             if(tab==0) itemsIndexed(chapters,key={ _,c -> c.start }) { i,c -> ChapterRow(numbers.getOrNull(i),c,i==currentIndex,{ vm.seek(c.start) }) }
             else if(bookmarks.isEmpty()) item { EmptyState(Icons.Rounded.BookmarkBorder,"Keep the good parts","Save a moment with a note so you can return to it later.") }
-            else itemsIndexed(bookmarks,key={ _,b -> b.id }) { _,b -> Row(Modifier.fillMaxWidth().clickable { vm.seek(b.position) }.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) { Icon(Icons.Rounded.Bookmark,null,tint=MaterialTheme.colorScheme.primary);Spacer(Modifier.width(16.dp));Column(Modifier.weight(1f)) { Text(b.note,style=MaterialTheme.typography.bodyLarge);Text(clock(b.position),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary) };IconAction(Icons.Rounded.DeleteOutline,"Delete bookmark",{ vm.deleteBookmark(b.id) },tint=MaterialTheme.colorScheme.onSurfaceVariant) } }
+            else itemsIndexed(bookmarks,key={ _,b -> b.id }) { _,b -> Row(Modifier.fillMaxWidth().clickable { vm.openBookmark(book,b.position,start=false) }.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) { Icon(Icons.Rounded.Bookmark,null,tint=MaterialTheme.colorScheme.primary);Spacer(Modifier.width(16.dp));Column(Modifier.weight(1f)) { Text(b.note,style=MaterialTheme.typography.bodyLarge);Text(clock(b.position),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary) };IconAction(Icons.Rounded.DeleteOutline,"Delete bookmark",{ vm.deleteBookmark(b.id) },tint=MaterialTheme.colorScheme.onSurfaceVariant) } }
         }
         AnimatedVisibility(showJump,Modifier.align(Alignment.BottomCenter).padding(bottom=20.dp),enter=fadeIn()+slideInVertically { it/2 },exit=fadeOut()+slideOutVertically { it/2 }) {
             val above=listState.firstVisibleItemIndex>currentIndex+1
@@ -138,10 +138,26 @@ internal fun trackSpan(chapters:List<Chapter>,position:Long,duration:Long,chapte
     val end=chapters.getOrNull(index+1)?.start ?: duration
     return if(end>start) start to end else 0L to duration
 }
-/** Offers the place a chapter skip left behind. [inChapter] is how far into [chapter] it was; [behind] is true when the skip went forward past it. */
-@Composable internal fun ReturnBanner(chapter:String,inChapter:Long,behind:Boolean,onReturn:()->Unit,onDismiss:()->Unit,modifier:Modifier=Modifier) {
+/**
+ * Offers the place a chapter skip or bookmark jump left behind. [inChapter] is how far into [chapter] it was; [behind] is
+ * true when the skip went forward past it. For a [bookmark], the place stays saved as the listener's place in the book,
+ * and [onDismiss] means staying at the bookmark instead.
+ */
+@Composable internal fun ReturnBanner(chapter:String,inChapter:Long,behind:Boolean,onReturn:()->Unit,onDismiss:()->Unit,modifier:Modifier=Modifier,bookmark:Boolean=false) {
     Surface(modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.secondaryContainer,contentColor=MaterialTheme.colorScheme.onSecondaryContainer) {
-        Row(Modifier.padding(start=16.dp,top=6.dp,bottom=6.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
+        if(bookmark) Column(Modifier.padding(start=16.dp,top=12.dp,end=8.dp,bottom=4.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Bookmark,null,Modifier.size(22.dp));Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Listening to a bookmark",style=MaterialTheme.typography.titleSmall)
+                    Text("Your place is saved at ${clock(inChapter)} into ${chapter.ifBlank { "the book" }}",style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                }
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
+                TextButton(onDismiss) { Text("Stay here") }
+                TextButton(onReturn) { Text("Return to my place") }
+            }
+        } else Row(Modifier.padding(start=16.dp,top=6.dp,bottom=6.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
             Icon(Icons.Rounded.History,null,Modifier.size(22.dp));Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f).padding(vertical=6.dp)) {
                 Text(if(behind) "Skipped ahead by mistake?" else "Skipped back by mistake?",style=MaterialTheme.typography.titleSmall)
