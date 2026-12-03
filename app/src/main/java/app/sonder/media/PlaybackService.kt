@@ -120,7 +120,8 @@ class PlaybackService : MediaSessionService() {
             }
             override fun onPlaybackStateChanged(playbackState:Int) {
                 if(playbackState==Player.STATE_IDLE || playbackState==Player.STATE_ENDED) clearResumeRewind()
-                if(playbackState==Player.STATE_ENDED) save(true)
+                // Listening to the end finishes the book, even from a bookmark: there is no earlier place left to keep.
+                if(playbackState==Player.STATE_ENDED) { save(true);if(app.returnPoints.holds(lastBook)) app.returnPoints.clearBook(lastBook) }
             }
             override fun onPlaybackParametersChanged(playbackParameters:PlaybackParameters) {
                 val id=player.currentMediaItem?.mediaMetadata?.extras?.getLong("bookId") ?: return
@@ -162,7 +163,7 @@ class PlaybackService : MediaSessionService() {
         val index=(0 until player.mediaItemCount).lastOrNull { val e=player.getMediaItemAt(it).mediaMetadata.extras;e!=null && e.getLong("bookId")==bookId && e.getLong("offset")<=target } ?: return
         player.seekTo(index,(target-(player.getMediaItemAt(index).mediaMetadata.extras?.getLong("offset") ?: 0)).coerceAtLeast(0))
     }
-    /** Listening on past the place a skip left behind means there is nothing left to return to. */
+    /** Listening on past the place a skip or bookmark left behind means there is nothing left to return to, and the book's place moves with listening again. */
     private fun caughtUp() {
         val position=globalPosition();val previous=lastLoopPosition;lastLoopPosition=position
         val point=app.returnPoints.point.value ?: return
@@ -205,7 +206,9 @@ class PlaybackService : MediaSessionService() {
         if(finished) snapshot()
         val uri=lastUri;val relative=lastRelative;val revision=lastRevision
         val listened=accumulated;accumulated=0;lastSaved=SystemClock.elapsedRealtime()
-        app.backgroundScope.launch { app.store.trackProgress(id,uri,relative,listened,finished,revision) }
+        // Re-listening to a bookmark counts as listening time but doesn't move the book's place.
+        val hold=app.returnPoints.holds(id)
+        app.backgroundScope.launch { app.store.trackProgress(id,uri,relative,listened,finished,revision,hold) }
     }
     override fun onGetSession(controllerInfo:MediaSession.ControllerInfo)=session
     override fun onTaskRemoved(rootIntent:Intent?) { if(!player.playWhenReady || player.mediaItemCount==0 || player.playbackState==Player.STATE_ENDED) stopSelf() }

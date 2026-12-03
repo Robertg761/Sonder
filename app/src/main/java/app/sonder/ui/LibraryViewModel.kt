@@ -105,7 +105,14 @@ class LibraryViewModel(application:Application,private val saved:androidx.lifecy
         playingJob?.cancel()
         playingJob=viewModelScope.launch(errorHandler) {
             val c=controller ?: run { notice("Player is connecting. Try again in a moment.");return@launch }
-            if(!forceReload && playback.value.bookId==book.id && c.mediaItemCount>0) { if(position!=null) { seek(position);c.play() } else toggle();return@launch }
+            val loaded=playback.value.bookId==book.id && c.mediaItemCount>0
+            // Coming back to a book left on a bookmark picks up at the listener's place in the book, not the bookmark.
+            val away=app.returnPoints.point.value?.takeIf { position==null && !forceReload && ReturnPoints.holds(it,book.id) }
+            if(away!=null && !(loaded && c.isPlaying)) {
+                app.returnPoints.clear(away)
+                if(loaded) { seek(away.position);c.play();return@launch }
+            }
+            if(!forceReload && loaded) { if(position!=null) { seek(position);c.play() } else toggle();return@launch }
             loadedTracks=store.tracks(book.id)
             if(loadedTracks.isEmpty()) { notice("No audio tracks are linked to this book.");return@launch }
             val pos=position ?: if(book.finished) 0 else (book.position-preferences.settings.value.smartRewind*1000).coerceAtLeast(0)
@@ -128,10 +135,11 @@ class LibraryViewModel(application:Application,private val saved:androidx.lifecy
         if(tracks.isEmpty()) return@launch
         val total=tracks.last().offset+tracks.last().duration
         val pos=position.coerceIn(0,(total-1).coerceAtLeast(0));val index=tracks.indexOfLast { it.offset<=pos }.coerceAtLeast(0)
-        c.seekTo(index,pos-tracks[index].offset);store.progress(playback.value.bookId,pos,0)
+        val id=playback.value.bookId
+        c.seekTo(index,pos-tracks[index].offset);store.progress(id,pos,0,hold=app.returnPoints.holds(id))
     } }
     fun skip(seconds:Int) = seek(playback.value.position+seconds*1000L)
-    /** The place left behind by the last chapter skip, from the app or any outside button, until it is used, dismissed or caught up with. */
+    /** The place left behind by the last chapter skip, from the app or any outside button, or by a bookmark jump, until it is used, dismissed or caught up with. */
     val returnPoint=app.returnPoints.point
     fun skipChapter(chapters:List<Chapter>,forward:Boolean) {
         val p=playback.value;if(p.bookId<=0) return
@@ -143,7 +151,23 @@ class LibraryViewModel(application:Application,private val saved:androidx.lifecy
         app.returnPoints.clear(point)
         if(playback.value.bookId==book.id && (controller?.mediaItemCount ?: 0)>0) seek(point.position) else play(book,point.position)
     }
-    fun dismissReturn(point:ReturnPoint) { app.returnPoints.clear(point) }
+    /**
+     * Plays [book] from a bookmark at [position], remembering the listener's place in the book so re-listening doesn't
+     * replace it. [start] begins playback; otherwise a playing or paused player keeps its state, as for any seek.
+     */
+    fun openBookmark(book:Book,position:Long,start:Boolean=true) {
+        val loaded=playback.value.bookId==book.id && (controller?.mediaItemCount ?: 0)>0
+        // A finished or unstarted book has no place to keep.
+        val spot=if(loaded) playback.value.position else book.position.takeIf { book.inProgress }
+        if(spot!=null && kotlin.math.abs(spot-position)>ReturnPoints.NEARBY_MS) app.returnPoints.visitedBookmark(book.id,spot,position)
+        if(loaded) { seek(position);if(start) controller?.play() } else play(book,position)
+    }
+    /** Hides the banner. For a bookmark, the listener chose to stay, so where they are now becomes their place. */
+    fun dismissReturn(point:ReturnPoint) {
+        app.returnPoints.clear(point)
+        val p=playback.value
+        if(point.bookmark && p.bookId==point.bookId) perform { store.progress(p.bookId,p.position,0) }
+    }
     fun speed(value:Float) { controller?.setPlaybackParameters(PlaybackParameters(value,if(settings.value.preservePitch) 1f else value)) }
     fun timer(minutes:Int) { controller?.sendCustomCommand(SessionCommand(PlaybackService.TIMER,Bundle.EMPTY),Bundle().apply { putInt("minutes",minutes) }) }
     fun importFiles(uris:List<Uri>) { if(importJob?.isActive==true) { notice("An import is already running.");return };importJob=viewModelScope.launch(errorHandler) { importer.files(uris);refreshActiveQueue() } }
@@ -198,6 +222,8 @@ class LibraryViewModel(application:Application,private val saved:androidx.lifecy
     fun markStatus(book:Book,status:ListeningStatus) {
         playingJob?.cancel()
         val before=library.value.books.firstOrNull { it.id==book.id } ?: book
+        // A reset or finished book has no earlier place to return to.
+        app.returnPoints.clearBook(book.id)
         perform {
             store.markStatus(book.id,status)
             if(playback.value.bookId==book.id) {
@@ -208,6 +234,7 @@ class LibraryViewModel(application:Application,private val saved:androidx.lifecy
     }
     private suspend fun removeBook(book:Book) {
         if(playback.value.bookId==book.id) { controller?.stop();controller?.clearMediaItems() }
+        app.returnPoints.clearBook(book.id)
         store.remove(book.id);if(book.cover.isNotEmpty()) withContext(Dispatchers.IO) { File(book.cover).delete() }
         // The book's finished download is forgotten, so it can be downloaded again.
         val library=store.knownUris();withContext(Dispatchers.IO) { downloads.forgetRemoved(library) }
@@ -260,7 +287,7 @@ class LibraryViewModel(application:Application,private val saved:androidx.lifecy
         runCatching { val json=store.export();withContext(Dispatchers.IO) { app.contentResolver.openOutputStream(uri,"wt")?.use { it.write(json.toByteArray()) } ?: error("Cannot write backup") } }.onSuccess { notice("Backup saved. Audio files are not included.") }.onFailure { notice(it.message ?: "Backup could not be saved.") }
     } }
     fun restore(uri:Uri) { viewModelScope.launch(errorHandler) {
-        runCatching { val text=withContext(Dispatchers.IO) { app.contentResolver.openInputStream(uri)?.use { val bytes=it.readBounded(8_000_001);require(bytes.size<=8_000_000);bytes.toString(Charsets.UTF_8) } ?: error("Cannot open backup") };store.restore(text) }.onSuccess { controller?.pause();controller?.stop();controller?.clearMediaItems();loadedTracks=emptyList();updatePlayback();notice("Restored $it library books. ${library.value.readingHistory.size} reading history entries available.") }.onFailure { notice("Could not restore this backup. Check the file and version.") }
+        runCatching { val text=withContext(Dispatchers.IO) { app.contentResolver.openInputStream(uri)?.use { val bytes=it.readBounded(8_000_001);require(bytes.size<=8_000_000);bytes.toString(Charsets.UTF_8) } ?: error("Cannot open backup") };store.restore(text) }.onSuccess { app.returnPoints.clearAll();controller?.pause();controller?.stop();controller?.clearMediaItems();loadedTracks=emptyList();updatePlayback();notice("Restored $it library books. ${library.value.readingHistory.size} reading history entries available.") }.onFailure { notice("Could not restore this backup. Check the file and version.") }
     } }
     val downloads=app.downloads
     private val findState=MutableStateFlow(FindState())

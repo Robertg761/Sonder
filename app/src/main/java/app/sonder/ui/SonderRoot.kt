@@ -100,7 +100,7 @@ import kotlinx.coroutines.launch
                             findTab -> FindScreen(vm,onNotification)
                             shownTab==0 || collectionFilter.isNotEmpty() -> LibraryScreen(library.books,settings.grid,collectionFilter,onClearCollection={ collectionFilter="" },onGrid={ vm.preferences.update(settings.copy(grid=!settings.grid)) },onBook={ selected=it.id },onPlay={ vm.play(it);onNotification();player=true },onImport={ importOpen=true },onOptions={ optionsBook=it.id })
                             tab==1 -> CollectionsScreen(library.books,onCollection={ collectionFilter=it },onEdit=vm::edit)
-                            tab==2 -> BookmarkScreen(library,onOpen={ b,pos -> vm.play(b,pos);onNotification();player=true },onDelete=vm::deleteBookmark,onEdit=vm::editBookmark,onOptions={ optionsBook=it.id })
+                            tab==2 -> BookmarkScreen(library,onOpen={ b,pos -> vm.openBookmark(b,pos);onNotification();player=true },onDelete=vm::deleteBookmark,onEdit=vm::editBookmark,onOptions={ optionsBook=it.id })
                             tab==3 -> ReadingHistoryScreen(library.readingHistory,onAdd={ historyDraft=ReadingEntry() },onEdit={ historyDraft=it },onDelete=vm::deleteReading)
                             else -> InsightsScreen(library,settings.dailyGoal)
                         } }

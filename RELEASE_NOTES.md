@@ -1,6 +1,7 @@
-Sonder 1.8.3 lets you download a book again after deleting it, and keeps new downloads from merging into an existing book.
+Sonder 1.8.4 keeps your place in the book when you go back to listen to a bookmark.
 
-- A book you removed or deleted from Sonder can now be downloaded again. Before, Sonder kept saying it was already downloaded even though it was no longer in your library.
-- A new download of a title you already have now shows up in Recently Added as its own book instead of adding its chapters to the old one. Books that were already merged are not split apart.
+- Listening to a bookmark no longer replaces where you were in the book. Your place stays saved, and Continue Listening and the book's progress keep showing it.
+- While a bookmark plays, the player shows where your place is. Tap **Return to my place** to go back, or **Stay here** to keep listening from the bookmark instead.
+- Leaving the book and opening it again from your library picks up at your place, not the bookmark. Listening on past your place or finishing the book also ends the bookmark visit.
 
 Install over your existing Sonder app to keep your library and listening progress.

@@ -14,7 +14,7 @@ Install over your existing Sonder app to keep its library.
 
 ## Install and listen
 
-Open the supplied `Sonder-1.8.3.apk` on your Android phone. Install it over the existing app without uninstalling it to preserve your library, progress, bookmarks, and granted folder access. Android may ask you to allow installation from the app that opened the file. Open Sonder, tap **+**, and choose files or a folder through the system picker.
+Open the supplied `Sonder-1.8.4.apk` on your Android phone. Install it over the existing app without uninstalling it to preserve your library, progress, bookmarks, and granted folder access. Android may ask you to allow installation from the app that opened the file. Open Sonder, tap **+**, and choose files or a folder through the system picker.
 
 Folders are scanned recursively. Matching album and author tags group tracks into books across file and folder selections. Untagged M4B/MP4 files and files with multiple embedded chapters remain separate books. Other untagged tracks in the same folder are grouped using the folder name. Tracks use natural filename order. The original media files stay where you selected them, so keep that folder, SD card, or document provider available. Cloud document providers must make the files available locally for offline playback. If a provider refuses persistent read permission, Sonder warns you; selecting the file again may be required after restarting.
 
@@ -51,6 +51,10 @@ After pausing, press Play to resume five seconds earlier. This also works throug
 Audible notifications that temporarily take Android audio focus pause narration, including notifications that ask other audio to lower its volume. When focus returns, Sonder resumes five seconds earlier. A manual pause during an interruption keeps playback paused. Another app taking permanent focus requires you to press Play again. Silent notifications and sounds that do not request audio focus do not interrupt playback. This follows [Android's audio-focus handling for speech](https://developer.android.com/media/optimize/audio-focus).
 
 Seeking, skipping, or jumping to a bookmark while paused keeps the position you selected. Opening a different book and normal buffering do not trigger this resume rewind. The existing **Smart rewind** setting controls the separate rewind when reopening a book.
+
+## Listening to bookmarks
+
+Jumping to a bookmark, from the player's Bookmarks tab or the Bookmarks screen, keeps your place in the book. While the bookmark plays, the player shows **Listening to a bookmark** with the place it saved. **Return to my place** goes back there. **Stay here** makes where you are now your place. Listening on past your place, finishing the book, or leaving and reopening the book from the library or Continue Listening also ends the bookmark visit; reopening it picks up at your place. Chapter skips and other bookmarks while on a bookmark keep the same place. Listening time still counts toward your insights.
 
 ## Reading history
 
