@@ -14,7 +14,7 @@ Install over your existing Sonder app to keep its library.
 
 ## Install and listen
 
-Open the supplied `Sonder-1.8.4.apk` on your Android phone. Install it over the existing app without uninstalling it to preserve your library, progress, bookmarks, and granted folder access. Android may ask you to allow installation from the app that opened the file. Open Sonder, tap **+**, and choose files or a folder through the system picker.
+Open the supplied `Sonder-1.9.0.apk` on your Android phone. Install it over the existing app without uninstalling it to preserve your library, progress, bookmarks, and granted folder access. Android may ask you to allow installation from the app that opened the file. Open Sonder, tap **+**, and choose files or a folder through the system picker.
 
 Folders are scanned recursively. Matching album and author tags group tracks into books across file and folder selections. Untagged M4B/MP4 files and files with multiple embedded chapters remain separate books. Other untagged tracks in the same folder are grouped using the folder name. Tracks use natural filename order. The original media files stay where you selected them, so keep that folder, SD card, or document provider available. Cloud document providers must make the files available locally for offline playback. If a provider refuses persistent read permission, Sonder warns you; selecting the file again may be required after restarting.
 
@@ -56,15 +56,19 @@ Seeking, skipping, or jumping to a bookmark while paused keeps the position you 
 
 Jumping to a bookmark, from the player's Bookmarks tab or the Bookmarks screen, keeps your place in the book. While the bookmark plays, the player shows **Listening to a bookmark** with the place it saved. **Return to my place** goes back there. **Stay here** makes where you are now your place. Listening on past your place, finishing the book, or leaving and reopening the book from the library or Continue Listening also ends the bookmark visit; reopening it picks up at your place. Chapter skips and other bookmarks while on a bookmark keep the same place. Listening time still counts toward your insights.
 
+## Start and finish dates
+
+Each book keeps the day you first played it and the day you finished it, shown under its title on the book's details page. Reaching the end or marking a book finished sets the finish date. Unfinishing a book removes it, and resetting a book to not started clears both dates; Undo puts them back. Playing a finished book again keeps its first start date and shows when it was last finished until you finish it again. Editing a book's details never changes its dates. Books finished before Sonder 1.9.0 get their finish date from a completed History entry, or else the day they were last played. Their start dates were never recorded, so they stay blank.
+
 ## Reading history
 
-Open the **History** tab to keep your own reading record. Log a completed book or a partial read, choose the percentage read, set the date, and add notes. You can choose an imported library book or type a title and author without an audio file. Search your records, filter completed/partial reads, edit an entry, or delete it. Multiple entries can record rereads.
+Open the **History** tab to keep your own reading record. Log a completed book or a partial read, choose the percentage read, set the date and an optional start date, and add notes. You can choose an imported library book or type a title and author without an audio file. Search your records, filter completed/partial reads, edit an entry, or delete it. Multiple entries can record rereads.
 
 These records are snapshots. They do not change a book's playback position or listening status, and resetting or removing a library book does not remove its saved reading history. Deleting a history entry leaves the library book untouched. Reading progress here is the percentage you record; elapsed listening statistics remain in Insights.
 
 When playback reaches the end, or you manually mark a book finished, Sonder asks whether to add it to Reading History. Choose **Add to history** to review the date, percentage, and notes, then save. Choose **No thanks** to skip logging. A completion in the background keeps its prompt until you return. The same completion does not repeatedly prompt after being declined; finishing a reread offers a new record. Already finished books from earlier versions are not automatically logged or prompted on upgrade. Hold one and choose **Add to reading history** to log it yourself.
 
-Library backups include reading history. Those entries restore even without the original audio files; existing entries are merged by their saved IDs so restoring the same backup again does not duplicate them. The original matching-file requirement still applies to playback metadata and bookmarks. Old backups without reading history leave your existing records intact. History backup data is validated in the same transaction as the library restore.
+Library backups include reading history. Those entries restore even without the original audio files; existing entries are merged by their saved IDs so restoring the same backup again does not duplicate them. The original matching-file requirement still applies to playback metadata and bookmarks. Old backups without reading history leave your existing records intact. Backups also carry each book's start and finish dates; backups from before 1.9.0 leave the dates you already have. History backup data is validated in the same transaction as the library restore.
 
 ## Book status and device discovery
 
