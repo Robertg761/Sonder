@@ -30,7 +30,7 @@ class ReadingDatesTest {
         val book=book()
         assertEquals("",book.startedOn);assertEquals("",book.finishedOn)
     }
-    @Test fun playingStartsAndReachingTheEndFinishes() = runBlocking {
+    @Test fun playingStartsAndReachingTheEndFinishes() = runBlocking<Unit> {
         val book=book()
         store.startListening(book.id)
         assertEquals(today,saved(book.id).startedOn)
@@ -41,14 +41,14 @@ class ReadingDatesTest {
         assertEquals("The History prompt carries the start date",today,prompt.startedOn)
         assertEquals(today,prompt.loggedOn)
     }
-    @Test fun theStartDateIsKeptFromTheFirstListen() = runBlocking {
+    @Test fun theStartDateIsKeptFromTheFirstListen() = runBlocking<Unit> {
         val book=book()
         store.restoreStatus(book.copy(started=true,startedOn="2026-01-05",position=1000))
         store.progress(book.id,2000,0)
         store.startListening(book.id)
         assertEquals("2026-01-05",saved(book.id).startedOn)
     }
-    @Test fun markingFinishedAndUndoing() = runBlocking {
+    @Test fun markingFinishedAndUndoing() = runBlocking<Unit> {
         val book=book()
         store.startListening(book.id)
         store.markStatus(book.id,ListeningStatus.FINISHED)
@@ -62,20 +62,20 @@ class ReadingDatesTest {
         store.restoreStatus(before)
         assertEquals("Undo puts the start date back",today,saved(book.id).startedOn)
     }
-    @Test fun playingAFinishedBookAgainKeepsWhenItWasFinished() = runBlocking {
+    @Test fun playingAFinishedBookAgainKeepsWhenItWasFinished() = runBlocking<Unit> {
         val book=book()
         store.restoreStatus(book.copy(started=true,finished=true,startedOn="2026-01-05",finishedOn="2026-02-01"))
         store.startListening(book.id)
         val again=saved(book.id)
         assertFalse(again.finished);assertEquals("2026-01-05",again.startedOn);assertEquals("2026-02-01",again.finishedOn)
     }
-    @Test fun editingABookKeepsItsDates() = runBlocking {
+    @Test fun editingABookKeepsItsDates() = runBlocking<Unit> {
         val book=book()
         store.startListening(book.id)
         store.update(saved(book.id).copy(title="Renamed",startedOn=""))
         assertEquals(today,saved(book.id).startedOn)
     }
-    @Test fun backupsKeepTheDates() = runBlocking {
+    @Test fun backupsKeepTheDates() = runBlocking<Unit> {
         val book=book()
         store.restoreStatus(book.copy(started=true,finished=true,startedOn="2026-01-05",finishedOn="2026-02-01"))
         val backup=store.export()
@@ -87,7 +87,7 @@ class ReadingDatesTest {
         store.restore(old.toString())
         assertEquals("2026-01-05",saved(book.id).startedOn);assertEquals("2026-02-01",saved(book.id).finishedOn)
     }
-    @Test fun historyEntriesKeepAStartDate() = runBlocking {
+    @Test fun historyEntriesKeepAStartDate() = runBlocking<Unit> {
         val entry=ReadingEntry(title="Dune",loggedOn="2026-03-01",startedOn="2026-02-10")
         store.saveReading(entry)
         assertEquals("2026-02-10",store.library.value.readingHistory.single().startedOn)
