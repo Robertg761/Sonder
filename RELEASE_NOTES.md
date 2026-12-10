@@ -1,7 +1,8 @@
-Sonder 1.8.4 keeps your place in the book when you go back to listen to a bookmark.
+Sonder 1.9.0 remembers when you started and finished each book.
 
-- Listening to a bookmark no longer replaces where you were in the book. Your place stays saved, and Continue Listening and the book's progress keep showing it.
-- While a bookmark plays, the player shows where your place is. Tap **Return to my place** to go back, or **Stay here** to keep listening from the bookmark instead.
-- Leaving the book and opening it again from your library picks up at your place, not the bookmark. Listening on past your place or finishing the book also ends the bookmark visit.
+- Sonder notes the day you first play a book and the day you finish it, whether it reaches the end or you mark it finished. You'll see both under the book's title on its details page.
+- Reading history entries now have a **Started on** date too. When you add a finished book to History, its start and finish dates are filled in for you, and you can change or clear them.
+- Books you finished before this update get a finish date from their History entry, or else the day you last played them. Their start dates weren't recorded, so they stay blank.
+- Backups include the dates. Older backups restore without changing the dates Sonder already has.
 
 Install over your existing Sonder app to keep your library and listening progress.

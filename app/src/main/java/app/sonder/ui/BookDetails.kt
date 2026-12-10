@@ -37,6 +37,7 @@ import app.sonder.data.*
                 Cover(book,Modifier.width(188.dp).height(254.dp).shadow(16.dp,RoundedCornerShape(14.dp),ambientColor=Color.Black.copy(alpha=.3f),spotColor=Color.Black.copy(alpha=.3f)).combinedClickable(onClick=onOptions,onLongClickLabel="Book options",onLongClick=onOptions),large=true);Spacer(Modifier.height(24.dp));Text(book.title,style=MaterialTheme.typography.headlineMedium,textAlign=TextAlign.Center);Spacer(Modifier.height(6.dp));Text(book.author,style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center)
                 if(book.narrator.isNotBlank()) Text("Narrated by ${book.narrator}",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center,modifier=Modifier.padding(top=2.dp))
                 Spacer(Modifier.height(12.dp));Text(listOf(duration(book.duration),"$chapterTotal ${if(chapterTotal==1) "chapter" else "chapters"}",book.format).filter { it.isNotBlank() }.joinToString("  ·  "),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+                readingDates(book).takeIf { it.isNotBlank() }?.let { Text(it,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center,modifier=Modifier.padding(top=6.dp)) }
                 if(book.position>0) { Spacer(Modifier.height(20.dp));ProgressBar(book.progress,height=6.dp);Text("${(book.progress*100).toInt()}% complete · ${duration(((book.duration-book.position)/book.speed.toDouble().coerceAtLeast(.5)).toLong())} left at ${book.speed}×",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=8.dp)) }
                 Spacer(Modifier.height(20.dp));Button(onClick=onPlay,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MaterialTheme.shapes.medium) { Icon(Icons.Rounded.PlayArrow,null);Spacer(Modifier.width(8.dp));Text(if(book.inProgress) "Continue listening" else "Start listening",style=MaterialTheme.typography.titleSmall) }
                 Spacer(Modifier.height(12.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -65,6 +66,13 @@ import app.sonder.data.*
         }
     }
 }
+/** A stored yyyy-MM-dd date in the phone's medium date style, or blank when it is missing or unreadable. */
+fun readingDate(date:String):String=runCatching { java.time.LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)) }.getOrDefault("")
+/** When the book was started and finished. A finished book being heard again shows when it was last finished. */
+fun readingDates(book:Book):String=listOfNotNull(
+    readingDate(book.startedOn).takeIf { it.isNotBlank() && book.started }?.let { "Started $it" },
+    readingDate(book.finishedOn).takeIf { it.isNotBlank() }?.let { if(book.finished) "Finished $it" else "Last finished $it" }
+).joinToString("  ·  ")
 @Composable fun DetailLine(label:String,value:String) { Row(Modifier.fillMaxWidth().padding(vertical=8.dp)) { Text(label,modifier=Modifier.weight(.4f),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(value,modifier=Modifier.weight(.6f),style=MaterialTheme.typography.bodyMedium) } }
 @Composable private fun EditBookDialog(book:Book,onDismiss:()->Unit,onSave:(Book)->Unit) {
     var title by remember { mutableStateOf(book.title) };var author by remember { mutableStateOf(book.author) };var narrator by remember { mutableStateOf(book.narrator) };var description by remember { mutableStateOf(book.description) };var genre by remember { mutableStateOf(book.genre) };var collection by remember { mutableStateOf(book.collection) }

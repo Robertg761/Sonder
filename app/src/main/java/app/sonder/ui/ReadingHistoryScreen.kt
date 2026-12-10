@@ -53,7 +53,7 @@ val ReadingDraftSaver=Saver<ReadingEntry?,String>(save={ it?.json()?.toString() 
                 Column(Modifier.padding(start=16.dp,end=6.dp,top=14.dp,bottom=16.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Cover(Book(title=entry.title,author=entry.author),Modifier.width(44.dp).height(60.dp))
-                        Spacer(Modifier.width(14.dp));Column(Modifier.weight(1f)) { Text(entry.title,style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis);if(entry.author.isNotBlank()) Text(entry.author,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis);Text(LocalDate.parse(entry.loggedOn).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=2.dp)) }
+                        Spacer(Modifier.width(14.dp));Column(Modifier.weight(1f)) { Text(entry.title,style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis);if(entry.author.isNotBlank()) Text(entry.author,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis);Text(historyDates(entry),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=2.dp)) }
                         IconAction(Icons.Rounded.Edit,"Edit reading entry: ${entry.title}",{ onEdit(entry) },tint=MaterialTheme.colorScheme.onSurfaceVariant)
                         IconAction(Icons.Rounded.DeleteOutline,"Delete reading entry: ${entry.title}",{ deleting=entry.id },tint=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -69,19 +69,29 @@ val ReadingDraftSaver=Saver<ReadingEntry?,String>(save={ it?.json()?.toString() 
     entries.firstOrNull { it.id==deleting }?.let { entry -> AlertDialog(onDismissRequest={ deleting="" },title={ Text("Delete this reading entry?") },text={ Text("Remove the history record for ${entry.title}? Your library book and its listening progress stay saved.") },confirmButton={ TextButton({ onDelete(entry.id);deleting="" }) { Text("Delete entry") } },dismissButton={ TextButton({ deleting="" }) { Text("Cancel") } }) }
 }
 
+/** The entry's dates, with the start first when it is known. */
+fun historyDates(entry:ReadingEntry):String {
+    val logged=readingDate(entry.loggedOn).ifBlank { entry.loggedOn }
+    val started=readingDate(entry.startedOn)
+    return if(started.isBlank()) logged else "Started $started  ·  ${if(entry.percent==100) "Finished" else "Logged"} $logged"
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun ReadingEntryEditor(entry:ReadingEntry,books:List<Book>,saving:Boolean,onDismiss:()->Unit,onSave:(ReadingEntry)->Unit) {
     var title by rememberSaveable(entry.id) { mutableStateOf(entry.title) }
     var author by rememberSaveable(entry.id) { mutableStateOf(entry.author) }
     var percent by rememberSaveable(entry.id) { mutableIntStateOf(entry.percent) }
     var date by rememberSaveable(entry.id) { mutableStateOf(entry.loggedOn) }
+    var started by rememberSaveable(entry.id) { mutableStateOf(entry.startedOn) }
     var notes by rememberSaveable(entry.id) { mutableStateOf(entry.notes) }
     var source by rememberSaveable(entry.id) { mutableStateOf(entry.source) }
     var audioDuration by rememberSaveable(entry.id) { mutableLongStateOf(entry.duration) }
     var bookPicker by rememberSaveable { mutableStateOf(false) }
     var bookQuery by rememberSaveable { mutableStateOf("") }
-    var datePicker by rememberSaveable { mutableStateOf(false) }
-    val validDate=runCatching { Regex("\\d{4}-\\d{2}-\\d{2}").matches(date) && !LocalDate.parse(date).isAfter(LocalDate.now()) }.getOrDefault(false)
+    // Which date the calendar is choosing: "logged", "started", or none.
+    var datePicker by rememberSaveable { mutableStateOf("") }
+    val validDate=ReadingEntry.validDate(date)
+    val validStart=started.isEmpty() || ReadingEntry.validDate(started) && (!validDate || started<=date)
     ModalBottomSheet(onDismissRequest={ if(!saving) onDismiss() },sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxHeight(.92f).fillMaxWidth().imePadding().padding(horizontal=24.dp)) {
             LazyColumn(Modifier.weight(1f).testTag("readingEditorForm"),verticalArrangement=Arrangement.spacedBy(14.dp),contentPadding=PaddingValues(bottom=16.dp)) {
@@ -101,22 +111,30 @@ val ReadingDraftSaver=Saver<ReadingEntry?,String>(save={ it?.json()?.toString() 
                 item { Box {
                     OutlinedTextField(runCatching { LocalDate.parse(date).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)) }.getOrDefault(date),{},readOnly=true,modifier=Modifier.fillMaxWidth(),label={ Text(if(percent==100) "Finished on" else "Logged on") },trailingIcon={ Icon(Icons.Rounded.CalendarMonth,null) },singleLine=true,isError=!validDate,enabled=!saving,supportingText=if(validDate) null else { { Text("Choose a valid date, today or earlier") } })
                     // The field only displays the date; tapping anywhere on it opens the calendar.
-                    Box(Modifier.matchParentSize().clickable(enabled=!saving,onClickLabel="Choose date",role=Role.Button) { datePicker=true })
+                    Box(Modifier.matchParentSize().clickable(enabled=!saving,onClickLabel="Choose date",role=Role.Button) { datePicker="logged" })
+                } }
+                item { Box {
+                    OutlinedTextField(readingDate(started).ifBlank { started },{},readOnly=true,modifier=Modifier.fillMaxWidth().testTag("readingStartedOn"),label={ Text("Started on") },placeholder={ Text("Not recorded") },singleLine=true,isError=!validStart,enabled=!saving,
+                        supportingText=if(validStart) null else { { Text("Choose a start date on or before the ${if(percent==100) "finish" else "logged"} date") } },
+                        trailingIcon={ if(started.isNotEmpty()) IconButton({ started="" },enabled=!saving) { Icon(Icons.Rounded.Close,"Clear start date") } else Icon(Icons.Rounded.CalendarMonth,null) })
+                    // Leave room for the clear button so it stays tappable.
+                    Box(Modifier.matchParentSize().padding(end=if(started.isNotEmpty()) 56.dp else 0.dp).clickable(enabled=!saving,onClickLabel="Choose start date",role=Role.Button) { datePicker="started" })
                 } }
                 item { OutlinedTextField(notes,{ notes=it.take(10000) },modifier=Modifier.fillMaxWidth(),label={ Text("Reading notes") },minLines=3,maxLines=6,enabled=!saving) }
             }
-            Button(onClick={ onSave(entry.copy(title=title.trim(),author=author.trim(),percent=percent,loggedOn=date,notes=notes,source=source,duration=audioDuration)) },enabled=title.isNotBlank() && validDate && !saving,modifier=Modifier.fillMaxWidth().padding(vertical=12.dp).heightIn(min=52.dp)) { Text(if(saving) "Saving…" else "Save reading entry") }
+            Button(onClick={ onSave(entry.copy(title=title.trim(),author=author.trim(),percent=percent,loggedOn=date,startedOn=started,notes=notes,source=source,duration=audioDuration)) },enabled=title.isNotBlank() && validDate && validStart && !saving,modifier=Modifier.fillMaxWidth().padding(vertical=12.dp).heightIn(min=52.dp)) { Text(if(saving) "Saving…" else "Save reading entry") }
         }
     }
-    if(datePicker) {
+    if(datePicker.isNotEmpty()) {
+        val choosing=if(datePicker=="started") started.ifBlank { date } else date
         // DatePicker works in UTC midnights; Sonder stores plain local dates.
         val todayMillis=LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        val state=rememberDatePickerState(initialSelectedDateMillis=runCatching { LocalDate.parse(date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrDefault(todayMillis).coerceAtMost(todayMillis),
+        val state=rememberDatePickerState(initialSelectedDateMillis=runCatching { LocalDate.parse(choosing).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrDefault(todayMillis).coerceAtMost(todayMillis),
             selectableDates=object:SelectableDates { override fun isSelectableDate(utcTimeMillis:Long)=utcTimeMillis<=todayMillis;override fun isSelectableYear(year:Int)=year<=LocalDate.now().year })
-        DatePickerDialog(onDismissRequest={ datePicker=false },confirmButton={ TextButton({ state.selectedDateMillis?.let { date=Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() };datePicker=false },enabled=state.selectedDateMillis!=null) { Text("OK") } },dismissButton={ TextButton({ datePicker=false }) { Text("Cancel") } }) { DatePicker(state) }
+        DatePickerDialog(onDismissRequest={ datePicker="" },confirmButton={ TextButton({ state.selectedDateMillis?.let { val chosen=Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString();if(datePicker=="started") started=chosen else date=chosen };datePicker="" },enabled=state.selectedDateMillis!=null) { Text("OK") } },dismissButton={ TextButton({ datePicker="" }) { Text("Cancel") } }) { DatePicker(state) }
     }
     if(bookPicker) AlertDialog(onDismissRequest={ bookPicker=false },title={ Text("Choose a library book") },text={ Column {
         OutlinedTextField(bookQuery,{ bookQuery=it },label={ Text("Search library books") },singleLine=true)
-        LazyColumn(Modifier.heightIn(max=320.dp)) { items(books.filter { bookQuery.isBlank() || it.title.contains(bookQuery,true) || it.author.contains(bookQuery,true) },key={ it.id }) { book -> TextButton({ val chosen=ReadingEntry.fromBook(book);title=chosen.title;author=chosen.author;percent=chosen.percent;source=chosen.source;audioDuration=chosen.duration;bookPicker=false },modifier=Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth()) { Text(book.title);Text(book.author,style=MaterialTheme.typography.bodySmall) } } } }
+        LazyColumn(Modifier.heightIn(max=320.dp)) { items(books.filter { bookQuery.isBlank() || it.title.contains(bookQuery,true) || it.author.contains(bookQuery,true) },key={ it.id }) { book -> TextButton({ val chosen=ReadingEntry.fromBook(book);title=chosen.title;author=chosen.author;percent=chosen.percent;source=chosen.source;audioDuration=chosen.duration;started=chosen.startedOn;if(book.finished) date=chosen.loggedOn;bookPicker=false },modifier=Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth()) { Text(book.title);Text(book.author,style=MaterialTheme.typography.bodySmall) } } } }
     } },confirmButton={},dismissButton={ TextButton({ bookPicker=false }) { Text("Cancel") } })
 }
