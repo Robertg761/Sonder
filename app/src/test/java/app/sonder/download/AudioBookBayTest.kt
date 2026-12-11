@@ -103,6 +103,35 @@ class AudioBookBayTest {
         assertEquals(listOf("Dungeon Crawler Carl Books 1-8 - Matt Dinniman","Dungeon Crawler Carl - Matt Dinniman","Carl Sagan's Cosmos"),ranked)
         assertEquals("Ender’s Game - Orson Scott Card",AudioBookBay.rank(listOf(listing("Game of Thrones"),listing("Ender’s Game - Orson Scott Card")),"enders game").first().title)
     }
+    @Test fun serverErrorMovesOnToLooserSearches() {
+        val book=AudioBookBay.Listing("Fourth Wing - Rebecca Yarros","https://audiobookbay.lu/abss/fourth-wing/")
+        val tried=mutableListOf<AudioBookBay.Plan>()
+        val found=AudioBookBay.find(site,"Rebecca Yarros") { plan ->
+            tried+=plan
+            if(plan.titles && plan.query=="rebecca yarros") throw AudioBookBay.SiteError(500)
+            AudioBookBay.Page(if(plan.titles) emptyList() else listOf(book),1,false)
+        }
+        assertEquals(listOf(book),found.results)
+        assertEquals(AudioBookBay.Plan("rebecca yarros",titles=false),found.more)
+        assertEquals(AudioBookBay.Plan("rebecca yarros",titles=false),tried[1])
+    }
+    @Test fun serverErrorIsReportedWhenNothingIsFound() {
+        val error=assertThrows(AudioBookBay.SiteError::class.java) {
+            AudioBookBay.find(site,"Rebecca Yarros") { plan -> if(plan.query=="rebecca yarros") throw AudioBookBay.SiteError(500) else AudioBookBay.Page(emptyList(),1,false) }
+        }
+        assertEquals(500,error.code)
+        assertTrue(error.message!!.contains("having trouble"))
+    }
+    @Test fun blockingAndConnectionFailuresStopTheSearch() {
+        var calls=0
+        assertThrows(AudioBookBay.SiteError::class.java) { AudioBookBay.find(site,"Rebecca Yarros") { calls++;throw AudioBookBay.SiteError(403) } }
+        assertEquals(1,calls)
+        calls=0
+        assertThrows(java.io.IOException::class.java) { AudioBookBay.find(site,"Rebecca Yarros") { calls++;throw java.io.IOException("offline") } }
+        assertEquals(1,calls)
+        assertFalse(AudioBookBay.SiteError(503).temporary)
+        assertTrue(AudioBookBay.SiteError(502).temporary)
+    }
     @Test fun normalizesSiteAddresses() {
         assertEquals("https://audiobookbay.lu",AudioBookBay.site("audiobookbay.lu"))
         assertEquals("https://audiobookbay.is",AudioBookBay.site(" https://AudioBookBay.is/some/page "))
