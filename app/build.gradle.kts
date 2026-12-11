@@ -6,8 +6,8 @@ android {
         applicationId = "app.sonder.audiobooks"
         minSdk = 28
         targetSdk = 36
-        versionCode = providers.gradleProperty("appVersionCode").orNull?.toInt() ?: 18
-        versionName = providers.gradleProperty("appVersionName").orNull ?: "1.9.0"
+        versionCode = providers.gradleProperty("appVersionCode").orNull?.toInt() ?: 19
+        versionName = providers.gradleProperty("appVersionName").orNull ?: "1.9.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

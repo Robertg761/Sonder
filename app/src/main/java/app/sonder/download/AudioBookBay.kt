@@ -56,15 +56,20 @@ object AudioBookBay {
         return plans.distinct()
     }
     /** Runs [plans] until there are enough results, then orders them by how well each title matches the search. */
-    fun find(site:String,input:String,enough:Int=8):Found {
-        val found=LinkedHashMap<String,Listing>();var more:Plan?=null;var page=1;var next=false
+    fun find(site:String,input:String,enough:Int=8,searchPlan:(Plan)->Page={ search(site,it.query,1,it.titles) }):Found {
+        val found=LinkedHashMap<String,Listing>();var more:Plan?=null;var page=1;var next=false;var failed:SiteError?=null
         for(plan in plans(input)) {
-            // A failed request says nothing about looser searches, and each would wait out its own timeout.
-            val result=try { search(site,plan.query,1,plan.titles) } catch(e:java.io.IOException) { if(found.isEmpty()) throw e else break }
+            val result=try { searchPlan(plan) }
+            // The site sometimes fails one search and answers another, so a server error moves on to the next search.
+            catch(e:SiteError) { if(e.temporary) { failed=failed ?: e;continue } else if(found.isEmpty()) throw e else break }
+            // An unreachable site won't answer looser searches either, and each would wait out its own timeout.
+            catch(e:IOException) { if(found.isEmpty()) throw e else break }
             result.results.forEach { found.putIfAbsent(it.url,it) }
             if(more==null && result.results.isNotEmpty()) { more=plan;page=result.page;next=result.next }
             if(found.size>=enough) break
         }
+        // Nothing found while a search failed could mean the failed one had the book, so say so instead of "no results".
+        if(found.isEmpty()) failed?.let { throw it }
         return Found(rank(found.values.toList(),input),more,page,next)
     }
     /** Best matches first; results that share no word with the search are dropped when anything matches. */
@@ -90,9 +95,20 @@ object AudioBookBay {
         return edits+(a.length-i)+(b.length-j)<=1
     }
     fun details(site:String,listing:Listing):Details = parseDetails(fetch(listing.url),listing.url,site).let { d -> d.copy(cover=d.cover.ifBlank { listing.cover }) }
+    /** The site answered with an error page. [temporary] server errors often clear on a retry or a different search. */
+    class SiteError(val code:Int):IOException(errorMessage(code)) { val temporary get()=temporary(code) }
+    fun temporary(code:Int)=code>=500 && code!=503
+    fun errorMessage(code:Int):String = when {
+        code==403 || code==503 -> "AudioBookBay is blocking requests right now. Try again later or use another address in Settings."
+        code>=500 -> "AudioBookBay's server is having trouble right now (error $code). Try again in a few minutes, or search for different words."
+        else -> "AudioBookBay returned an error ($code)."
+    }
     private fun fetch(url:String):String {
-        val response=try { Http.request(url) } catch(e:IOException) { throw IOException("Couldn't reach AudioBookBay. Check your connection or change its address in Settings.",e) }
-        if(response.code!=200) throw IOException(if(response.code==403 || response.code==503) "AudioBookBay is blocking requests right now. Try again later or use another address in Settings." else "AudioBookBay returned an error (${response.code}).")
+        fun request()=try { Http.request(url) } catch(e:IOException) { throw IOException("Couldn't reach AudioBookBay. Check your connection or change its address in Settings.",e) }
+        var response=request()
+        // One retry after a short pause clears most of the site's momentary server errors.
+        if(temporary(response.code)) { Thread.sleep(1500);response=request() }
+        if(response.code!=200) throw SiteError(response.code)
         return response.body
     }
 

@@ -1,8 +1,6 @@
-Sonder 1.9.0 remembers when you started and finished each book.
+Sonder 1.9.1 keeps AudioBookBay searches going when the site has a hiccup.
 
-- Sonder notes the day you first play a book and the day you finish it, whether it reaches the end or you mark it finished. You'll see both under the book's title on its details page.
-- Reading history entries now have a **Started on** date too. When you add a finished book to History, its start and finish dates are filled in for you, and you can change or clear them.
-- Books you finished before this update get a finish date from their History entry, or else the day you last played them. Their start dates weren't recorded, so they stay blank.
-- Backups include the dates. Older backups restore without changing the dates Sonder already has.
+- When AudioBookBay's server fails a search (an "error 500"), Sonder now retries it once and then carries on with its looser searches instead of stopping. Searching an author's name, such as "Rebecca Yarros", finds their books even when the exact title search fails.
+- If every search fails, the message now says AudioBookBay's server is having trouble and suggests trying again later or different words.
 
 Install over your existing Sonder app to keep your library and listening progress.
